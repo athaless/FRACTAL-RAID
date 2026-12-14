@@ -2,6 +2,21 @@
 
 All notable changes to FRACTAL RAID will be documented here.
 
+## [2.0.0] — Development
+
+### Added
+
+- Four procedural biome profiles with distinct terrain geometry, palettes, vegetation and industrial decorations.
+- Automatic biome cycling and smooth terrain transitions; optional fixed biome via the CLI.
+- GOD MODE toggle (G), unlimited fuel, collision immunity, visible HUD status and safe re-centering at riverbanks.
+- Regression tests for biome rendering, deterministic terrain, boundary continuity, and GOD MODE across a full campaign cycle.
+- Original Windows v1.0 gameplay screenshot in README.
+
+### Unchanged
+
+- Core gameplay, enemies, fuel rules outside GOD MODE, score and controls.
+- Existing v1.0 baseline remains in Git history.
+
 ## [1.0.0] — 2026-12-13
 
 Initial playable baseline (River Campaign).

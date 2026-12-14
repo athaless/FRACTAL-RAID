@@ -1,12 +1,16 @@
 # FRACTAL RAID
 
-**River Campaign — v1.0.0**
+**River Campaign — v2.0.0 (Biome Experience)**
 
 A retro-style 3D arcade game inspired by River Raid, featuring procedurally generated fractal landscapes, built entirely in Python.
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/version-1.0.0-2ea44f)
+![Version](https://img.shields.io/badge/version-2.0.0-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
+
+![FRACTAL RAID v1.0 gameplay on Windows](assets/fractal-raid-v1.0-screenshot.webp)
+
+*Original v1.0 gameplay screenshot captured by Aless on Windows (resized for the README).*
 
 ## About
 
@@ -23,6 +27,23 @@ The game uses a custom software 3D projection, Tkinter and Pillow. Landscapes an
 - Fuel management, three lives, score and progressive difficulty.
 - Optional autopilot (steering assistance, not automatic combat).
 - Deterministic terrain generation using a configurable seed.
+
+## Biome Experience
+
+The endless campaign cycles through four procedural regions, with smooth terrain and palette transitions every 8 in-game km:
+
+| Biome | Landscape |
+| --- | --- |
+| Forest Valley | Green mountains and low-poly pine trees |
+| Desert Canyon | Warm sandstone and steep ridges |
+| Frozen Peaks | Tall mountains and snow-covered slopes |
+| Industrial Base | Lower terrain, industrial buildings and chimneys |
+
+Scenery is decorative and never obstructs the playable river. The river path, fuel and combat rules remain unchanged.
+
+## GOD MODE (testing)
+
+Press **G** during a live game to toggle invulnerability and unlimited fuel. Riverbank contact re-centers the fighter; collisions do not cost lives. Weapons and scoring continue to work. The HUD displays GOD MODE (or GOD + AUTO). Press **T** as well for automatic steering. GOD MODE is disabled by default and after restarting with R.
 
 ## Getting started
 
@@ -42,9 +63,13 @@ On systems where the Python executable is named `python3`, substitute it for `py
 ```bash
 python fractal_raid.py --fullscreen
 python fractal_raid.py --seed 123
+python fractal_raid.py --biome forest
+python fractal_raid.py --biome desert
+python fractal_raid.py --biome snow
+python fractal_raid.py --biome industrial
 ```
 
-The default seed is 42. Use a different seed for another river layout.
+Omit --biome or use --biome auto to cycle through all regions. The default seed is 42. Use a different seed for another river layout.
 
 ## Controls
 
@@ -55,6 +80,7 @@ The default seed is 42. Use a different seed for another river layout.
 | Down / S | Slow down |
 | Z / Space / Ctrl | Fire (hold for continuous fire) |
 | T | Toggle autopilot |
+| G | Toggle GOD MODE (testing) |
 | M | Toggle wireframe |
 | H | Toggle HUD |
 | P | Pause / resume |
@@ -88,14 +114,15 @@ Run the built-in headless gameplay and rendering checks:
 python fractal_raid.py --self-test
 ```
 
-The tests cover shooting, hits, bridge destruction, fuel collection, riverbank collisions, fuel depletion and restart.
+The tests cover shooting, hits, bridge destruction, fuel collection, riverbank collisions, fuel depletion, restart, biome rendering, boundary continuity and GOD MODE campaign traversal.
 
 ## Roadmap
 
 | Version | Focus | Status |
 | --- | --- | --- |
-| v1.0.0 | Core Gameplay | Current baseline |
-| v2.0.0 | Visual Experience — water, vegetation, clouds and improved models | Planned |
+| v1.0.0 | Core Gameplay | Preserved baseline |
+| v2.0.0 | Biome Experience — four environments and GOD MODE | Current development |
+| v2.x | Water, living scenery, atmosphere and visual polish | Planned |
 | v3.0.0 | Arcade Experience — audio, enemy attacks and high scores | Planned |
 | v4.0.0 | Fractal World — new biomes and missions | Planned |
 
