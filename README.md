@@ -1,11 +1,11 @@
 # FRACTAL RAID
 
-**River Campaign — v2.0.0 (Biome Experience)**
+**River Campaign — v2.1.0 (Water Experience)**
 
 A retro-style 3D arcade game inspired by River Raid, featuring procedurally generated fractal landscapes, built entirely in Python.
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/version-2.0.0-2ea44f)
+![Version](https://img.shields.io/badge/version-2.1.0-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 ![FRACTAL RAID v1.0 gameplay on Windows](assets/fractal-raid-v1.0-screenshot.webp)
@@ -40,6 +40,15 @@ The endless campaign cycles through four procedural regions, with smooth terrain
 | Industrial Base | Lower terrain, industrial buildings and chimneys |
 
 Scenery is decorative and never obstructs the playable river. The river path, fuel and combat rules remain unchanged.
+
+## Water Experience
+
+- Animated procedural water ripples and stylized sun/bank reflections.
+- Rapids and foam in narrower river sections.
+- Terrain-following waterfalls with animated flow and foam at their base in forest, snow and industrial regions; desert sections stay dry.
+- All effects are visual: collision geometry, movement, fuel and scoring are unchanged.
+
+Use GOD MODE (G) and autopilot (T) together to explore the river. The four biome presets remain available through `--biome`.
 
 ## GOD MODE (testing)
 
@@ -114,15 +123,16 @@ Run the built-in headless gameplay and rendering checks:
 python fractal_raid.py --self-test
 ```
 
-The tests cover shooting, hits, bridge destruction, fuel collection, riverbank collisions, fuel depletion, restart, biome rendering, boundary continuity and GOD MODE campaign traversal.
+The tests cover shooting, hits, bridge destruction, fuel collection, riverbank collisions, fuel depletion, restart, biome rendering, boundary continuity GOD MODE campaign traversal, deterministic water animation and waterfall placement.
 
 ## Roadmap
 
 | Version | Focus | Status |
 | --- | --- | --- |
 | v1.0.0 | Core Gameplay | Preserved baseline |
-| v2.0.0 | Biome Experience — four environments and GOD MODE | Current development |
-| v2.x | Water, living scenery, atmosphere and visual polish | Planned |
+| v2.0.0 | Biome Experience — four environments and GOD MODE | Completed |
+| v2.1.0 | Water Experience — reflections, ripples, rapids and waterfalls | Current development |
+| v2.2+ | Living scenery, atmosphere and visual polish | Planned |
 | v3.0.0 | Arcade Experience — audio, enemy attacks and high scores | Planned |
 | v4.0.0 | Fractal World — new biomes and missions | Planned |
 

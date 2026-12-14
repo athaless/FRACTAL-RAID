@@ -1,4 +1,4 @@
-"""FRACTAL RAID 2.0 — protótipo arcade 3D procedural.
+"""FRACTAL RAID 2.1 — protótipo arcade 3D procedural.
 Python 3.10+, Tkinter e Pillow (python -m pip install pillow).
 Executar: python fractal_raid.py [--fullscreen] [--seed 42]
 Teste sem janela: python fractal_raid.py --self-test
@@ -10,6 +10,7 @@ from functools import lru_cache
 from PIL import Image, ImageDraw, ImageFont, ImageTk
 
 from biomes import BIOMES, style, key_at
+from water import surface, waterfall, waterfall_side
 
 W,H=960,600
 F=670
@@ -205,11 +206,7 @@ class Renderer:
                     if any(v is None for v in p):continue
                     water=8<=i<14
                     if water:
-                        shimmer=math.sin(j*.75+i*1.3+g.t*1.7)*.5+.5
-                        col=mix(env.water,env.glint,shimmer*.36)
-                        self.poly(p,mix(col,fogcol,fog))
-                        if (j+i*3)%7==0:
-                            a,b=proj[i],proj[i+1]; self.line([(a[0]*.8+b[0]*.2,a[1]*.8+b[1]*.2),(a[0]*.32+b[0]*.68,a[1]*.32+b[1]*.68)],mix(env.glint,fogcol,fog),1)
+                        surface(self,row,fr,i,p,j,env,fog)
                     else:
                         a,b,c,d=row[i],row[i+1],fr[i+1],fr[i]
                         slope=(b[1]-a[1])/max(1,b[0]-a[0]); dz=(d[1]-a[1])/5
@@ -223,7 +220,9 @@ class Renderer:
                         self.poly(p[:3],mix(col,fogcol,fog));self.poly([p[0],p[2],p[3]],mix(mix(col,env.rock_high,.07),fogcol,fog))
                         if self.wire:self.line(p+[p[0]],mix(env.shore,fogcol,fog),1)
                 for i in (8,14):self.line([proj[i],fp[i]],mix(env.shore,fogcol,fog),2 if dist<75 else 1)
-                if -12<dist<260: self.scenery(row,j,env,fog)
+                if -12<dist<260:
+                    self.scenery(row,j,env,fog)
+                    waterfall(self,row,fr,j,env,fog)
             far=(row,proj)
     def scenery(self,row,j,env,fog):
         # Decorative geometry stays outside the river; it cannot affect collision or fuel.
@@ -301,7 +300,7 @@ class Renderer:
         self.text(475,11,'DISTANCE',11,muted,'ma');self.text(475,28,f'{g.z/100:.1f} km',19,white,'ma',True)
         self.text(620,11,'SPEED',11,muted,'ma');self.text(620,28,f'{int(g.speed*12):03} KT',19,white,'ma',True)
         self.text(780,11,'LIVES',11,muted,'ma');self.text(780,28,'  '.join('▲' for _ in range(g.lives)) or '-',19,cyan,'ma',True)
-        self.text(940,12,'V2.0',12,muted,'ra');self.text(940,32,f'BR {g.bridges:02}',12,white,'ra')
+        self.text(940,12,'V2.1',12,muted,'ra');self.text(940,32,f'BR {g.bridges:02}',12,white,'ra')
         d.rectangle((0,H-69,W,H),fill=INK);d.line((0,H-69,W,H-69),fill=(49,107,127))
         self.text(20,H-58,'FUEL',12,muted,bold=True);self.text(317,H-58,f'{int(g.fuel):02}%',14,white,'ra',True)
         for i in range(20):
@@ -335,7 +334,7 @@ class Renderer:
 class App:
     def __init__(self,root,seed,fullscreen,biome=None):
         self.root=root;self.game=Game(seed,biome);self.renderer=Renderer();self.keys=set();self.fullscreen=fullscreen;self.last=time.perf_counter();self.acc=0
-        root.title('FRACTAL RAID — River campaign 2.0');root.geometry('1152x720');root.minsize(640,400);root.configure(bg='#08111d');root.attributes('-fullscreen',fullscreen)
+        root.title('FRACTAL RAID — River campaign 2.1');root.geometry('1152x720');root.minsize(640,400);root.configure(bg='#08111d');root.attributes('-fullscreen',fullscreen)
         self.canvas=tk.Canvas(root,bg='#08111d',highlightthickness=0);self.canvas.pack(fill='both',expand=True);self.item=self.canvas.create_image(0,0,anchor='center');self.photo=None
         root.bind('<KeyPress>',self.down);root.bind('<KeyRelease>',self.up);root.bind('<FocusOut>',lambda e:self.keys.clear());root.after(50,self.loop)
     def down(self,e):
@@ -389,6 +388,14 @@ def self_test():
         a=World(42).row(boundary//5-1); b=World(42).row(boundary//5)
         assert max(abs(x[1]-y[1]) for x,y in zip(a,b))<15
     print('PASS: four biomes, deterministic terrain, river clearance and boundary continuity')
+    for name in BIOMES:
+        demo=Game(42,name); r=Renderer(); demo.t=0
+        a=r.render(demo).tobytes(); assert a==r.render(demo).tobytes()
+        demo.t=.37; assert a!=r.render(demo).tobytes()
+        assert demo.world.row(12)[11][1]==0
+        assert (waterfall_side(12,demo.world)!=0)==(name!='desert')
+        assert waterfall_side(12,demo.world)==waterfall_side(13,demo.world)
+    print('PASS: deterministic water, animation, waterfalls and unchanged river surface')
     r=Renderer();start=time.perf_counter()
     for _ in range(20):g.update(1/30,{'z'});r.render(g)
     print(f'PASS: Z/SPACE, acerto, ponte, combustível, margem, reset; render médio {1000*(time.perf_counter()-start)/20:.1f} ms')
