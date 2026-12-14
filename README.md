@@ -1,11 +1,11 @@
 # FRACTAL RAID
 
-**River Campaign — v2.1.0 (Water Experience)**
+**River Campaign — v2.1.1 (Water Experience)**
 
 A retro-style 3D arcade game inspired by River Raid, featuring procedurally generated fractal landscapes, built entirely in Python.
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/version-2.1.0-2ea44f)
+![Version](https://img.shields.io/badge/version-2.1.1-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 ![FRACTAL RAID v1.0 gameplay on Windows](assets/fractal-raid-v1.0-screenshot.webp)
@@ -42,6 +42,8 @@ The endless campaign cycles through four procedural regions, with smooth terrain
 Scenery is decorative and never obstructs the playable river. The river path, fuel and combat rules remain unchanged.
 
 ## Water Experience
+
+**v2.1.1:** Improved depth ordering so foreground terrain can hide distant bridges and other targets around river bends. This is an approximate painter's-algorithm fix, not a full depth buffer.
 
 - Animated procedural water ripples and stylized sun/bank reflections.
 - Rapids and foam in narrower river sections.
@@ -131,7 +133,7 @@ The tests cover shooting, hits, bridge destruction, fuel collection, riverbank c
 | --- | --- | --- |
 | v1.0.0 | Core Gameplay | Preserved baseline |
 | v2.0.0 | Biome Experience — four environments and GOD MODE | Completed |
-| v2.1.0 | Water Experience — reflections, ripples, rapids and waterfalls | Current development |
+| v2.1.1 | Water Experience — reflections, ripples, rapids and waterfalls | Current development |
 | v2.2+ | Living scenery, atmosphere and visual polish | Planned |
 | v3.0.0 | Arcade Experience — audio, enemy attacks and high scores | Planned |
 | v4.0.0 | Fractal World — new biomes and missions | Planned |
