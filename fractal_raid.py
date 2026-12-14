@@ -1,4 +1,4 @@
-"""FRACTAL RAID 2.1 — protótipo arcade 3D procedural.
+"""FRACTAL RAID 2.1.1 — protótipo arcade 3D procedural.
 Python 3.10+, Tkinter e Pillow (python -m pip install pillow).
 Executar: python fractal_raid.py [--fullscreen] [--seed 42]
 Teste sem janela: python fractal_raid.py --self-test
@@ -196,6 +196,13 @@ class Renderer:
             self.d.line((x,y,x+50+(i%3)*25,y),fill=mix(self.env.sky,self.env.horizon,.55),width=2)
     def terrain(self):
         g=self.g; start=math.ceil((self.cz+3)/5); end=math.floor((g.z+410)/5)
+        # Draw objects with their terrain strip, back to front. The near-edge
+        # bias avoids painting an object's own footprint over its model.
+        buckets={}
+        for o in sorted(g.targets,key=lambda o:o.z,reverse=True):
+            if g.z-4<o.z<g.z+340:
+                band=math.floor((o.z-5)/5)
+                buckets.setdefault(band,[]).append(o)
         far=None
         for j in range(end,start-1,-1):
             row=g.world.row(j); proj=[self.project(*p) for p in row]
@@ -223,6 +230,7 @@ class Renderer:
                 if -12<dist<260:
                     self.scenery(row,j,env,fog)
                     waterfall(self,row,fr,j,env,fog)
+            for o in buckets.get(j,()):self.entity(o)
             far=(row,proj)
     def scenery(self,row,j,env,fog):
         # Decorative geometry stays outside the river; it cannot affect collision or fuel.
@@ -300,7 +308,7 @@ class Renderer:
         self.text(475,11,'DISTANCE',11,muted,'ma');self.text(475,28,f'{g.z/100:.1f} km',19,white,'ma',True)
         self.text(620,11,'SPEED',11,muted,'ma');self.text(620,28,f'{int(g.speed*12):03} KT',19,white,'ma',True)
         self.text(780,11,'LIVES',11,muted,'ma');self.text(780,28,'  '.join('▲' for _ in range(g.lives)) or '-',19,cyan,'ma',True)
-        self.text(940,12,'V2.1',12,muted,'ra');self.text(940,32,f'BR {g.bridges:02}',12,white,'ra')
+        self.text(940,12,'V2.1.1',12,muted,'ra');self.text(940,32,f'BR {g.bridges:02}',12,white,'ra')
         d.rectangle((0,H-69,W,H),fill=INK);d.line((0,H-69,W,H-69),fill=(49,107,127))
         self.text(20,H-58,'FUEL',12,muted,bold=True);self.text(317,H-58,f'{int(g.fuel):02}%',14,white,'ra',True)
         for i in range(20):
@@ -317,8 +325,6 @@ class Renderer:
             x,y=aim; c=(175,243,234);self.line([(x-12,y),(x-5,y)],c);self.line([(x+5,y),(x+12,y)],c);self.line([(x,y-12),(x,y-5)],c);self.line([(x,y+5),(x,y+12)],c)
     def render(self,g):
         self.setup(g);self.sky();self.terrain()
-        for o in sorted(g.targets,key=lambda o:o.z,reverse=True):
-            if g.z-4<o.z<g.z+340:self.entity(o)
         self.bullets();self.effects();self.shadow(g.x,g.z,4,5)
         if not g.inv or int(g.t*10)%2==0:self.ship(g.x,4.1,g.z,g.bank)
         if g.muzzle:
@@ -334,7 +340,7 @@ class Renderer:
 class App:
     def __init__(self,root,seed,fullscreen,biome=None):
         self.root=root;self.game=Game(seed,biome);self.renderer=Renderer();self.keys=set();self.fullscreen=fullscreen;self.last=time.perf_counter();self.acc=0
-        root.title('FRACTAL RAID — River campaign 2.1');root.geometry('1152x720');root.minsize(640,400);root.configure(bg='#08111d');root.attributes('-fullscreen',fullscreen)
+        root.title('FRACTAL RAID — River campaign 2.1.1');root.geometry('1152x720');root.minsize(640,400);root.configure(bg='#08111d');root.attributes('-fullscreen',fullscreen)
         self.canvas=tk.Canvas(root,bg='#08111d',highlightthickness=0);self.canvas.pack(fill='both',expand=True);self.item=self.canvas.create_image(0,0,anchor='center');self.photo=None
         root.bind('<KeyPress>',self.down);root.bind('<KeyRelease>',self.up);root.bind('<FocusOut>',lambda e:self.keys.clear());root.after(50,self.loop)
     def down(self,e):

@@ -2,7 +2,14 @@
 
 All notable changes to FRACTAL RAID will be documented here.
 
-## [2.1.0] — Development
+## [2.1.1]
+
+### Fixed
+
+- Interleave target models with terrain strips in back-to-front order, reducing distant bridges and targets appearing through foreground mountains around bends.
+- No changes to terrain generation, water, collisions, controls or scoring.
+
+## [2.1.0]
 
 ### Added
 
