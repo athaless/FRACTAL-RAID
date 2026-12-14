@@ -1,4 +1,4 @@
-"""FRACTAL RAID 1.0 — protótipo arcade 3D procedural.
+"""FRACTAL RAID 2.0 — protótipo arcade 3D procedural.
 Python 3.10+, Tkinter e Pillow (python -m pip install pillow).
 Executar: python fractal_raid.py [--fullscreen] [--seed 42]
 Teste sem janela: python fractal_raid.py --self-test
@@ -8,6 +8,8 @@ import argparse, math, random, time, tkinter as tk
 from dataclasses import dataclass
 from functools import lru_cache
 from PIL import Image, ImageDraw, ImageFont, ImageTk
+
+from biomes import BIOMES, style, key_at
 
 W,H=960,600
 F=670
@@ -31,7 +33,8 @@ def fbm(x,z,s):
     return sum(noise(x*2**i,z*2**i,s+i*31)*.5**i for i in range(4))/1.875
 
 class World:
-    def __init__(self,seed): self.seed=seed
+    def __init__(self,seed,biome=None): self.seed=seed; self.biome=biome
+    def style(self,z): return style(int(z),self.biome)
     def center(self,z):
         p=self.seed%101*.027
         return 12*math.sin(z*.012+p)+7*math.sin(z*.023+1.4+p)+9*math.sin(z*.005-p)
@@ -41,7 +44,7 @@ class World:
         return 22-9*narrow+2*math.sin(z*.019)-difficulty
     @lru_cache(maxsize=14000)
     def row(self,j):
-        z=j*5; c=self.center(z); w=self.width(z); out=[]
+        z=j*5; c=self.center(z); w=self.width(z); out=[]; env=self.style(z)
         # A malha segue a margem, portanto a água e a terra nunca se sobrepõem.
         for u in (-5.4,-4.4,-3.5,-2.8,-2.25,-1.8,-1.45,-1.18,-1,-.66,-.33,0,.33,.66,1,1.18,1.45,1.8,2.25,2.8,3.5,4.4,5.4):
             x=c+u*w; edge=abs(u)-1
@@ -49,7 +52,7 @@ class World:
             else:
                 n=fbm(x*.035,z*.035,self.seed)
                 ridge=(1-abs(2*noise(x*.07,z*.07,self.seed+92)-1))**2
-                y=.5+smooth(edge/1.15)*(3+16*n+9*ridge)+smooth(edge/3)*8
+                y=.5+env.height*(smooth(edge/1.15)*(3+16*n+9*ridge*env.ridge)+smooth(edge/3)*8)
             out.append((x,y,z))
         return tuple(out)
 
@@ -68,10 +71,10 @@ class Spark:
     x:float; y:float; z:float; vx:float; vy:float; vz:float; ttl:float; color:tuple
 
 class Game:
-    def __init__(self,seed=42):
-        self.seed=seed; self.world=World(seed); self.rng=random.Random(seed); self.reset()
+    def __init__(self,seed=42,biome=None):
+        self.seed=seed; self.world=World(seed,biome); self.rng=random.Random(seed); self.reset()
     def reset(self):
-        self.rng.seed(self.seed); self.z=0.; self.x=self.world.center(0); self.speed=32.; self.bank=0.; self.t=0.; self.fuel=100.; self.score=0; self.lives=3; self.inv=0.; self.cooldown=0.; self.targets=[]; self.bullets=[]; self.sparks=[]; self.next_spawn=65.; self.next_bridge=280.; self.count=0; self.bridges=0; self.message='MISSION START'; self.msg_t=2.5; self.over=False; self.paused=False; self.camx=self.x; self.camera_roll=0.; self.muzzle=0.; self.shots=0; self.hits=0; self.auto=False; self.spawn()
+        self.rng.seed(self.seed); self.z=0.; self.x=self.world.center(0); self.speed=32.; self.bank=0.; self.t=0.; self.fuel=100.; self.score=0; self.lives=3; self.inv=0.; self.cooldown=0.; self.targets=[]; self.bullets=[]; self.sparks=[]; self.next_spawn=65.; self.next_bridge=280.; self.count=0; self.bridges=0; self.message='MISSION START'; self.msg_t=2.5; self.over=False; self.paused=False; self.camx=self.x; self.camera_roll=0.; self.muzzle=0.; self.shots=0; self.hits=0; self.auto=False; self.god=False; self.spawn()
     def spawn(self):
         while self.next_spawn<self.z+420:
             z=self.next_spawn; self.count+=1
@@ -93,6 +96,9 @@ class Game:
         for _ in range(n):
             self.sparks.append(Spark(x,y,z,self.rng.uniform(-13,13),self.rng.uniform(2,15),self.rng.uniform(-10,10),self.rng.uniform(.3,.85),color))
     def damage(self,msg):
+        if self.god:
+            if msg=='RIVER BANK HIT':self.x=self.world.center(self.z)
+            return
         if self.inv or self.over:return
         self.lives-=1; self.inv=2.4; self.burst(self.x,4,self.z,(255,145,62)); self.notify(msg)
         if self.lives<=0: self.over=True
@@ -116,7 +122,7 @@ class Game:
         self.bank+=(lr*.43-self.bank)*min(1,dt*8)
         self.camx+=(self.x-self.camx)*min(1,dt*5)
         self.camera_roll+=(lr*.018-self.camera_roll)*min(1,dt*4)
-        self.fuel=max(0,self.fuel-dt*(2.15 if fast else 1.15 if slow else 1.65))
+        self.fuel=100. if self.god else max(0,self.fuel-dt*(2.15 if fast else 1.15 if slow else 1.65))
         if keys&{'space','z','control_l','control_r'}:self.fire()
         self.spawn()
         for o in self.targets:
@@ -165,7 +171,7 @@ class Renderer:
         return self.fonts[key]
     def text(self,x,y,s,size=14,color=(215,242,244),anchor='la',bold=False):self.d.text((x,y),s,font=self.font(size,bold),fill=color,anchor=anchor)
     def setup(self,g):
-        self.g=g; self.img=Image.new('RGB',(W,H),SKY); self.d=ImageDraw.Draw(self.img); self.cz=g.z-33; self.cx=g.camx; self.cy=24; self.pitch=.32; self.cp=math.cos(self.pitch); self.sp=math.sin(self.pitch); self.roll=g.camera_roll
+        self.g=g; self.env=g.world.style(g.z); self.img=Image.new('RGB',(W,H),self.env.sky); self.d=ImageDraw.Draw(self.img); self.cz=g.z-33; self.cx=g.camx; self.cy=24; self.pitch=.32; self.cp=math.cos(self.pitch); self.sp=math.sin(self.pitch); self.roll=g.camera_roll
     def project(self,x,y,z):
         xx=x-self.cx; yy=y-self.cy; zz=z-self.cz
         depth=zz*self.cp-yy*self.sp
@@ -179,43 +185,66 @@ class Renderer:
     def line(self,pts,col,width=1):
         if not any(p is None for p in pts):self.d.line(pts,fill=col,width=width)
     def sky(self):
-        for y in range(0,H,3):self.d.rectangle((0,y,W,y+2),fill=mix(SKY,(140,102,139),min(1,y/230)))
+        for y in range(0,H,3):self.d.rectangle((0,y,W,y+2),fill=mix(self.env.sky,self.env.horizon,min(1,y/230)))
         sunx=750; suny=78; radius=46
         for y in range(-radius,radius+1):
             if y>0 and y%10>6:continue
-            dx=math.sqrt(max(0,radius*radius-y*y)); self.d.line((sunx-dx,suny+y,sunx+dx,suny+y),fill=mix((255,220,149),(237,103,133),(y+radius)/(radius*2)))
+            dx=math.sqrt(max(0,radius*radius-y*y)); self.d.line((sunx-dx,suny+y,sunx+dx,suny+y),fill=mix(self.env.sun,mix(self.env.sun,self.env.horizon,.55),(y+radius)/(radius*2)))
         for i in range(9):
             x=(i*153+50-self.g.x*.65)%1100-70; y=20+(i*37)%80
-            self.d.line((x,y,x+50+(i%3)*25,y),fill=(98,91,129),width=2)
+            self.d.line((x,y,x+50+(i%3)*25,y),fill=mix(self.env.sky,self.env.horizon,.55),width=2)
     def terrain(self):
         g=self.g; start=math.ceil((self.cz+3)/5); end=math.floor((g.z+410)/5)
         far=None
         for j in range(end,start-1,-1):
             row=g.world.row(j); proj=[self.project(*p) for p in row]
             if far:
-                fr,fp=far; dist=row[0][2]-g.z; fog=clamp((dist-55)/380)*.9
+                fr,fp=far; dist=row[0][2]-g.z; fog=clamp((dist-55)/380)*.9; env=g.world.style(row[0][2]); fogcol=self.env.fog
                 for i in range(len(row)-1):
                     p=[proj[i],proj[i+1],fp[i+1],fp[i]]
                     if any(v is None for v in p):continue
                     water=8<=i<14
                     if water:
                         shimmer=math.sin(j*.75+i*1.3+g.t*1.7)*.5+.5
-                        col=mix(WATER,(40,129,147),shimmer*.36)
-                        self.poly(p,mix(col,FOG,fog))
+                        col=mix(env.water,env.glint,shimmer*.36)
+                        self.poly(p,mix(col,fogcol,fog))
                         if (j+i*3)%7==0:
-                            a,b=proj[i],proj[i+1]; self.line([(a[0]*.8+b[0]*.2,a[1]*.8+b[1]*.2),(a[0]*.32+b[0]*.68,a[1]*.32+b[1]*.68)],mix((90,180,186),FOG,fog),1)
+                            a,b=proj[i],proj[i+1]; self.line([(a[0]*.8+b[0]*.2,a[1]*.8+b[1]*.2),(a[0]*.32+b[0]*.68,a[1]*.32+b[1]*.68)],mix(env.glint,fogcol,fog),1)
                     else:
                         a,b,c,d=row[i],row[i+1],fr[i+1],fr[i]
                         slope=(b[1]-a[1])/max(1,b[0]-a[0]); dz=(d[1]-a[1])/5
                         light=clamp(.51-slope*.28+dz*.19,.12,.92)
-                        low=(35,48,70); high=(124,116,133)
-                        if i in (7,14):low=(54,81,77);high=(128,156,116)
+                        low=env.rock_low; high=env.rock_high
+                        if i in (7,14):low=env.bank_low;high=env.bank_high
                         col=mix(low,high,light)
+                        snowline=clamp((sum(v[1] for v in (a,b,c,d))/4-11)/10)
+                        col=mix(col,(222,237,245),snowline*env.snow)
                         # triangulação dá leitura low-poly sem texturas externas
-                        self.poly(p[:3],mix(col,FOG,fog));self.poly([p[0],p[2],p[3]],mix(mix(col,(147,151,159),.07),FOG,fog))
-                        if self.wire:self.line(p+[p[0]],mix((74,169,178),FOG,fog),1)
-                for i in (8,14):self.line([proj[i],fp[i]],mix((103,202,171),FOG,fog),2 if dist<75 else 1)
+                        self.poly(p[:3],mix(col,fogcol,fog));self.poly([p[0],p[2],p[3]],mix(mix(col,env.rock_high,.07),fogcol,fog))
+                        if self.wire:self.line(p+[p[0]],mix(env.shore,fogcol,fog),1)
+                for i in (8,14):self.line([proj[i],fp[i]],mix(env.shore,fogcol,fog),2 if dist<75 else 1)
+                if -12<dist<260: self.scenery(row,j,env,fog)
             far=(row,proj)
+    def scenery(self,row,j,env,fog):
+        # Decorative geometry stays outside the river; it cannot affect collision or fuel.
+        kind=key_at(j*5,self.g.world.biome); seed=self.g.seed
+        if kind not in ('forest','industrial'): return
+        for side,idx in enumerate((6,16)):
+            chance=hash2(j,side,seed+713)
+            if chance>(.43 if kind=='forest' else .15):continue
+            x,y,z=row[idx]; scale=.8+hash2(j,side,seed+92)*.9
+            if kind=='forest':
+                h=5*scale; r=1.7*scale
+                trunk=mix((91,68,45),self.env.fog,fog); dark=mix((21,69,45),self.env.fog,fog); light=mix((66,130,72),self.env.fog,fog)
+                self.line([self.project(x,y,z),self.project(x,y+h*.7,z)],trunk,2)
+                for base,top,rad in ((.15,.76,1),(.43,1,.73)):
+                    tip=(x,y+h*top,z); a=(x-r*rad,y+h*base,z); b=(x+r*rad,y+h*base,z); c=(x,y+h*base,z-r*rad)
+                    self.worldpoly([tip,a,c],dark);self.worldpoly([tip,c,b],light)
+            else:
+                col=mix((126,137,139),self.env.fog,fog)
+                self.box(x,y+2.5*scale,z,4*scale,5*scale,4*scale,col)
+                self.box(x,y+5.7*scale,z,3.2*scale,1.4*scale,3.2*scale,mix((174,107,72),self.env.fog,fog))
+                if chance<.055:self.box(x+2*scale,y+5*scale,z,1.2*scale,10*scale,1.2*scale,col)
     def model(self,vertices,faces,x,y,z,scale=1,bank=0,yaw=0):
         cb,sb=math.cos(bank),math.sin(bank); ca,sa=math.cos(yaw),math.sin(yaw)
         v=[]
@@ -267,19 +296,19 @@ class Renderer:
     def hud_draw(self):
         g=self.g; d=self.d; cyan=(133,235,237); white=(228,243,246); muted=(140,171,185)
         d.rectangle((0,0,W,56),fill=INK);d.line((0,56,W,56),fill=(49,107,127),width=1)
-        self.text(20,8,'FRACTAL RAID',22,cyan,bold=True);self.text(21,35,'01 / RIVER CAMPAIGN',10,muted)
+        self.text(20,8,'FRACTAL RAID',22,cyan,bold=True);self.text(21,35,self.env.name,10,muted)
         self.text(320,11,'SCORE',11,muted,'ma');self.text(320,25,f'{g.score:06}',23,white,'ma',True)
         self.text(475,11,'DISTANCE',11,muted,'ma');self.text(475,28,f'{g.z/100:.1f} km',19,white,'ma',True)
         self.text(620,11,'SPEED',11,muted,'ma');self.text(620,28,f'{int(g.speed*12):03} KT',19,white,'ma',True)
         self.text(780,11,'LIVES',11,muted,'ma');self.text(780,28,'  '.join('▲' for _ in range(g.lives)) or '-',19,cyan,'ma',True)
-        self.text(940,12,'V1.0',12,muted,'ra');self.text(940,32,f'BR {g.bridges:02}',12,white,'ra')
+        self.text(940,12,'V2.0',12,muted,'ra');self.text(940,32,f'BR {g.bridges:02}',12,white,'ra')
         d.rectangle((0,H-69,W,H),fill=INK);d.line((0,H-69,W,H-69),fill=(49,107,127))
         self.text(20,H-58,'FUEL',12,muted,bold=True);self.text(317,H-58,f'{int(g.fuel):02}%',14,white,'ra',True)
         for i in range(20):
             color=(95,231,179) if g.fuel>25 else (255,143,75); x=20+i*15
             d.rectangle((x,H-38,x+11,H-16),fill=color if (i+.5)*5<=g.fuel else (34,55,67))
         self.text(350,H-53,'← → STEER   ↑ ↓ SPEED',13,white);self.text(350,H-30,'Z / SPACE FIRE   P PAUSE   R RESET',12,muted)
-        self.text(937,H-53,'AUTO' if g.auto else 'MANUAL',12,cyan,'ra',True);self.text(937,H-30,'T AUTO  /  M GRID',11,muted,'ra')
+        self.text(937,H-53,('GOD + AUTO' if g.auto else 'GOD MODE') if g.god else ('AUTO' if g.auto else 'MANUAL'),12,cyan,'ra',True);self.text(937,H-30,'G GOD / T AUTO / M GRID',11,muted,'ra')
         if g.msg_t>0:
             self.text(W/2,76,g.message,17,(255,221,146),'ma',True)
         if g.fuel<25 and int(g.t*3)%2==0:self.text(W/2,100,'LOW FUEL',18,(255,105,82),'ma',True)
@@ -304,9 +333,9 @@ class Renderer:
         return self.img
 
 class App:
-    def __init__(self,root,seed,fullscreen):
-        self.root=root;self.game=Game(seed);self.renderer=Renderer();self.keys=set();self.fullscreen=fullscreen;self.last=time.perf_counter();self.acc=0
-        root.title('FRACTAL RAID — River campaign 1.0');root.geometry('1152x720');root.minsize(640,400);root.configure(bg='#08111d');root.attributes('-fullscreen',fullscreen)
+    def __init__(self,root,seed,fullscreen,biome=None):
+        self.root=root;self.game=Game(seed,biome);self.renderer=Renderer();self.keys=set();self.fullscreen=fullscreen;self.last=time.perf_counter();self.acc=0
+        root.title('FRACTAL RAID — River campaign 2.0');root.geometry('1152x720');root.minsize(640,400);root.configure(bg='#08111d');root.attributes('-fullscreen',fullscreen)
         self.canvas=tk.Canvas(root,bg='#08111d',highlightthickness=0);self.canvas.pack(fill='both',expand=True);self.item=self.canvas.create_image(0,0,anchor='center');self.photo=None
         root.bind('<KeyPress>',self.down);root.bind('<KeyRelease>',self.up);root.bind('<FocusOut>',lambda e:self.keys.clear());root.after(50,self.loop)
     def down(self,e):
@@ -317,6 +346,11 @@ class App:
         elif k=='p':self.game.paused=not self.game.paused
         elif k=='r':self.game.reset()
         elif k=='t':self.game.auto=not self.game.auto;self.game.notify('AUTO PILOT' if self.game.auto else 'MANUAL FLIGHT')
+        elif k=='g':
+            if not self.game.over:
+                self.game.god=not self.game.god
+                if self.game.god:self.game.fuel=100.;self.game.inv=0.
+                self.game.notify('GOD MODE ON' if self.game.god else 'GOD MODE OFF')
         elif k=='m':self.renderer.wire=not self.renderer.wire
         elif k=='h':self.renderer.hud=not self.renderer.hud
     def up(self,e):self.keys.discard(e.keysym.lower())
@@ -338,16 +372,33 @@ def self_test():
     g=Game(42);g.x+=100;g.update(1/60,set());assert g.lives==2
     g=Game(42);g.fuel=.001;g.update(1/60,set());assert g.lives==2 and g.fuel>=40
     g.reset();assert g.lives==3 and g.fuel==100 and g.score==0
+    g=Game(42);g.god=True;g.fuel=0;g.x+=100;g.update(1/60,set());assert g.lives==3 and g.fuel==100 and abs(g.x-g.world.center(g.z))<1
+    for msg in ('ENEMY COLLISION','BRIDGE COLLISION','OUT OF FUEL'):g.damage(msg)
+    assert g.lives==3 and not g.over
+    g.god=False;g.damage('ENEMY COLLISION');assert g.lives==2
+    g.god=True;g.reset();assert not g.god
+    g.god=True;g.auto=True
+    for _ in range(5400):g.update(1/60,{'w','z'})
+    assert g.z>4000 and g.lives==3 and g.fuel==100 and not g.over
+    print('PASS: GOD MODE, full campaign traversal, disable and reset')
+    for name in BIOMES:
+        demo=Game(42,name); assert demo.world.row(10)==World(42,name).row(10)
+        assert all(p[1]==0 for p in demo.world.row(10)[8:15])
+        assert Renderer().render(demo).size==(W,H)
+    for boundary in (800,1600,2400,3200):
+        a=World(42).row(boundary//5-1); b=World(42).row(boundary//5)
+        assert max(abs(x[1]-y[1]) for x,y in zip(a,b))<15
+    print('PASS: four biomes, deterministic terrain, river clearance and boundary continuity')
     r=Renderer();start=time.perf_counter()
     for _ in range(20):g.update(1/30,{'z'});r.render(g)
     print(f'PASS: Z/SPACE, acerto, ponte, combustível, margem, reset; render médio {1000*(time.perf_counter()-start)/20:.1f} ms')
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--seed',type=int,default=42);p.add_argument('--fullscreen',action='store_true');p.add_argument('--self-test',action='store_true');p.add_argument('--preview');args=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--seed',type=int,default=42);p.add_argument('--fullscreen',action='store_true');p.add_argument('--self-test',action='store_true');p.add_argument('--preview');p.add_argument('--biome',choices=['auto',*BIOMES],default='auto');args=p.parse_args(); biome=None if args.biome=='auto' else args.biome
     if args.self_test:self_test();return
     if args.preview:
-        g=Game(args.seed);g.auto=True
+        g=Game(args.seed,biome);g.auto=True
         for _ in range(135):g.update(1/60,{'z'} if _>112 else set())
         Renderer().render(g).save(args.preview);return
-    root=tk.Tk();App(root,args.seed,args.fullscreen);root.mainloop()
+    root=tk.Tk();App(root,args.seed,args.fullscreen,biome);root.mainloop()
 if __name__=='__main__':main()
