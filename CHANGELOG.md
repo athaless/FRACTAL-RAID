@@ -2,7 +2,21 @@
 
 All notable changes to FRACTAL RAID will be documented here.
 
-## [2.0.0] — Development
+## [2.1.0] — Development
+
+### Added
+
+- Procedural sun and bank color reflections, animated ripples, rapids and foam.
+- Terrain-following waterfalls outside the desert biome, with flowing highlights and animated splash marks.
+- Water rendering isolated in `water.py`.
+- Headless checks for deterministic water rendering, animation and waterfall placement.
+
+### Unchanged
+
+- All four biomes, GOD MODE, autopilot and core gameplay.
+- River geometry, collision rules, fuel, scoring and controls.
+
+## [2.0.0]
 
 ### Added
 
